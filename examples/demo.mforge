@@ -1,0 +1,50 @@
+{
+    "format": "manimforge",
+    "version": 1,
+    "title": "ManimForge demo",
+    "sceneName": "ForgeScene",
+    "background": "#0F1117",
+    "length": 10,
+    "objects": [
+        {
+            "id": "obj1", "name": "Title", "type": "text",
+            "x": 0, "y": 2.8, "rotation": 0, "scale": 1, "width": 2, "height": 1,
+            "strokeColor": "#FFFFFF", "fillColor": "#FFFFFF", "fillOpacity": 1, "strokeWidth": 4,
+            "text": "Made with ManimForge", "fontSize": 48
+        },
+        {
+            "id": "obj2", "name": "Circle", "type": "circle",
+            "x": -3, "y": 0, "rotation": 0, "scale": 1, "width": 2, "height": 1,
+            "strokeColor": "#58C4DD", "fillColor": "#58C4DD", "fillOpacity": 0.35, "strokeWidth": 4,
+            "text": "", "fontSize": 48
+        },
+        {
+            "id": "obj3", "name": "Square", "type": "square",
+            "x": 3, "y": 0, "rotation": 0, "scale": 1, "width": 2, "height": 1,
+            "strokeColor": "#83C167", "fillColor": "#83C167", "fillOpacity": 0.35, "strokeWidth": 4,
+            "text": "", "fontSize": 48
+        },
+        {
+            "id": "obj4", "name": "Euler", "type": "mathtex",
+            "x": 0, "y": -2.6, "rotation": 0, "scale": 1, "width": 2, "height": 1,
+            "strokeColor": "#FFFF00", "fillColor": "#FFFF00", "fillOpacity": 1, "strokeWidth": 4,
+            "text": "e^{i\\pi} + 1 = 0", "fontSize": 60
+        }
+    ],
+    "clips": [
+        {"id": "clip1", "object": "obj1", "type": "write", "start": 0, "duration": 1.5, "easing": "linear"},
+        {"id": "clip2", "object": "obj2", "type": "create", "start": 1, "duration": 1.5, "easing": "smooth"},
+        {"id": "clip3", "object": "obj3", "type": "fade_in", "start": 1.5, "duration": 1, "easing": "smooth"},
+        {"id": "clip4", "object": "obj2", "type": "move_to", "start": 3, "duration": 1, "easing": "smooth", "targetX": -1.2, "targetY": 0},
+        {"id": "clip5", "object": "obj3", "type": "rotate", "start": 3, "duration": 1.5, "easing": "smooth", "angle": 135},
+        {"id": "clip6", "object": "obj4", "type": "write", "start": 4.5, "duration": 1.5, "easing": "linear"},
+        {"id": "clip7", "object": "obj2", "type": "change_color", "start": 5, "duration": 1, "easing": "smooth", "color": "#FC6255"},
+        {"id": "clip8", "object": "obj1", "type": "indicate", "start": 6, "duration": 1, "easing": "smooth"},
+        {"id": "clip9", "object": "obj3", "type": "scale", "start": 6.5, "duration": 1, "easing": "ease_out_back", "factor": 0.6},
+        {"id": "clip10", "object": "obj1", "type": "fade_out", "start": 8.5, "duration": 1, "easing": "smooth"},
+        {"id": "clip11", "object": "obj2", "type": "uncreate", "start": 8.5, "duration": 1, "easing": "smooth"},
+        {"id": "clip12", "object": "obj3", "type": "fade_out", "start": 8.7, "duration": 0.8, "easing": "smooth"},
+        {"id": "clip13", "object": "obj4", "type": "fade_out", "start": 8.9, "duration": 0.6, "easing": "smooth"}
+    ],
+    "audio": []
+}

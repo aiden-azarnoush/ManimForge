@@ -1,0 +1,89 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.7.3"
+          modules: "qtmultimedia"
+          cache: true
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libpulse-dev
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Check the script generator
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" == "Windows" ]; then EXE=build/Release/mforge-export.exe; else EXE=build/mforge-export; fi
+          "$EXE" examples/demo.mforge demo.py
+          grep -q "class ForgeScene(Scene)" demo.py
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          macdeployqt build/ManimForge.app -dmg
+          mv build/ManimForge.dmg ManimForge-macOS.dmg
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/Release/ManimForge.exe dist/
+          Copy-Item build/Release/mforge-export.exe dist/
+          windeployqt --release dist/ManimForge.exe
+          Copy-Item README.md, LICENSE dist/
+          Compress-Archive -Path dist/* -DestinationPath ManimForge-Windows.zip
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p ManimForge-Linux
+          cp build/ManimForge build/mforge-export README.md LICENSE ManimForge-Linux/
+          tar czf ManimForge-Linux.tar.gz ManimForge-Linux
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ManimForge-${{ runner.os }}
+          path: |
+            ManimForge-macOS.dmg
+            ManimForge-Windows.zip
+            ManimForge-Linux.tar.gz
+          if-no-files-found: ignore
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ManimForge-macOS.dmg
+            ManimForge-Windows.zip
+            ManimForge-Linux.tar.gz
