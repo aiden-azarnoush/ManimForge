@@ -108,7 +108,9 @@ double TimelineWidget::contentSeconds() const { return std::max(m_project->effec
 QVector<TimelineWidget::Row> TimelineWidget::buildRows() const {
     QVector<Row> rows;
     int y = kRulerHeight;
-    for (const SceneObject &o : m_project->objects) {
+    // Top row = the object drawn in front, like video tracks in an editor.
+    for (auto it = m_project->objects.rbegin(); it != m_project->objects.rend(); ++it) {
+        const SceneObject &o = *it;
         rows.push_back({RowKind::Object, o.id, y, kRowHeight});
         y += kRowHeight;
     }
@@ -147,6 +149,17 @@ double TimelineWidget::xForTime(double t) const {
 
 double TimelineWidget::timeForX(double x) const {
     return (x - kHeaderWidth - kLeftPad + horizontalScrollBar()->value()) / m_pps;
+}
+
+int TimelineWidget::objectRowAtY(int y) const {
+    const int cy = y + verticalScrollBar()->value();
+    int last = -1;
+    for (int i = 0; i < m_rows.size(); ++i) {
+        if (m_rows[i].kind != RowKind::Object) break;
+        last = i;
+        if (cy < m_rows[i].top + m_rows[i].height) return i;
+    }
+    return last;   // below the object rows: the last one
 }
 
 int TimelineWidget::rowAtY(int y) const {
@@ -375,12 +388,17 @@ void TimelineWidget::paintEvent(QPaintEvent *) {
             const SceneObject *o = m_project->object(row.id);
             if (!o) continue;
             if (o->id == m_selObject) p.fillRect(band, window.lighter(130));
+            // Grip dots: the name can be dragged up or down.
             p.setPen(Qt::NoPen);
+            p.setBrush(QColor(text.red(), text.green(), text.blue(), 70));
+            for (int gy = -4; gy <= 4; gy += 4)
+                for (int gx = 0; gx <= 3; gx += 3)
+                    p.drawEllipse(QPointF(band.right() - 14 + gx, band.center().y() + gy), 1.1, 1.1);
             p.setBrush(o->strokeColor);
             p.drawRoundedRect(QRectF(band.left() + 10, band.center().y() - 5, 10, 10), 2, 2);
             p.setPen(text);
-            p.drawText(band.adjusted(28, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
-                       p.fontMetrics().elidedText(o->name, Qt::ElideRight, band.width() - 34));
+            p.drawText(band.adjusted(28, 0, -20, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                       p.fontMetrics().elidedText(o->name, Qt::ElideRight, band.width() - 48));
         } else if (row.kind == RowKind::Audio) {
             const AudioClip *a = m_project->audioClip(row.id);
             if (!a) continue;
@@ -466,8 +484,14 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e) {
         emit timeChanged(std::max(0.0, t));
         break;
     case HitKind::Header:
-        if (m_rows[h.row].kind == RowKind::Object) emit objectSelected(h.id);
-        else emit audioSelected(h.id);
+        if (m_rows[h.row].kind == RowKind::Object) {
+            emit objectSelected(h.id);
+            m_drag = DragMode::ReorderRow;   // drag the name up or down to change the layer order
+            m_dragId = h.id;
+            m_pressY = e->pos().y();
+        } else {
+            emit audioSelected(h.id);
+        }
         break;
     case HitKind::Empty:
         if (!h.id.isEmpty()) emit objectSelected(h.id);
@@ -518,6 +542,10 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent *e) {
         case HitKind::ClipBody:
         case HitKind::Audio: viewport()->setCursor(Qt::OpenHandCursor); break;
         case HitKind::AddAudio: viewport()->setCursor(Qt::PointingHandCursor); break;
+        case HitKind::Header:
+            if (h.row >= 0 && m_rows[h.row].kind == RowKind::Object) viewport()->setCursor(Qt::OpenHandCursor);
+            else viewport()->unsetCursor();
+            break;
         default: viewport()->unsetCursor();
         }
         return;
@@ -535,6 +563,28 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent *e) {
             emit editStarted(QStringLiteral("timeline:%1:%2").arg(m_dragId).arg(++gesture));
         }
     };
+
+    if (m_drag == DragMode::ReorderRow) {
+        if (std::abs(e->pos().y() - m_pressY) < 4 && !m_dragChanged) return;
+        viewport()->setCursor(Qt::ClosedHandCursor);
+        const int target = objectRowAtY(e->pos().y());
+        if (target < 0) return;
+        auto &objs = m_project->objects;
+        const int n = static_cast<int>(objs.size());
+        const int to = n - 1 - target;   // rows are shown in reverse drawing order
+        int from = -1;
+        for (int i = 0; i < n; ++i)
+            if (objs[i].id == m_dragId) from = i;
+        if (from < 0 || from == to) return;
+        begin();
+        SceneObject moved = objs[from];
+        objs.erase(objs.begin() + from);
+        objs.insert(objs.begin() + to, moved);
+        m_rows = buildRows();
+        emit edited();
+        viewport()->update();
+        return;
+    }
 
     if (m_drag == DragMode::MoveAudio) {
         AudioClip *a = m_project->audioClip(m_dragId);
@@ -564,6 +614,17 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent *e) {
         newStart = s;
         newDur = dur;
         viewport()->setCursor(Qt::ClosedHandCursor);
+
+        // Dragged onto another object's row: the animation now belongs to that object.
+        const int row = rowAtY(e->pos().y());
+        if (row >= 0 && m_rows[row].kind == RowKind::Object && m_rows[row].id != c->objectId) {
+            begin();
+            c->objectId = m_rows[row].id;
+            c->start = newStart;
+            emit edited();
+            viewport()->update();
+            return;
+        }
     } else if (m_drag == DragMode::ResizeEnd) {
         const double end = snapTime(t, c->id, snap);
         newDur = std::max(kMinClip, end - c->start);
@@ -583,6 +644,8 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent *e) {
 }
 
 void TimelineWidget::mouseReleaseEvent(QMouseEvent *) {
+    if (m_drag == DragMode::MoveClip && m_dragChanged) emit clipSelected(m_dragId);   // re-sync if it changed rows
+    if (m_drag == DragMode::ReorderRow && m_dragChanged) emit objectSelected(m_dragId);
     m_drag = DragMode::None;
     m_dragId.clear();
     viewport()->unsetCursor();

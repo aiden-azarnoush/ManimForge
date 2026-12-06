@@ -25,6 +25,7 @@ A visual editor for [Manim](https://www.manim.community) animations. Place objec
 2. Drag the object on the stage to place it. Hold **Shift** to snap to quarter units.
 3. Add more animations: double-click an empty spot on the object's track, or right-click it, and pick **Move To**, **Rotate**, **Change Color**, **Fade Out**, and more.
 4. Drag clips to move them in time, and drag their edges to make them longer or shorter.
+   Drag a clip up or down onto another row to give that animation to a different object, and drag a name on the left up or down to change which object sits in front (the top row is drawn in front).
 5. For a **Move To** clip, select it and drag the object on the stage to set where it goes.
 6. Drop an audio file (MP3, WAV, M4A, ...) onto the timeline, or click **+ Audio…**, and drag it to where it should start.
 7. Press **Space** to preview, then click **Render**. When Manim finishes, ManimForge offers to play the video or show its folder.
@@ -39,7 +40,7 @@ A visual editor for [Manim](https://www.manim.community) animations. Place objec
 | Objects | Text, LaTeX (MathTex), Circle, Square, Rectangle, Triangle, Dot, Line, Arrow, Axes |
 | Animations | Create, Write, Fade In, Grow From Center, Fade Out, Uncreate, Move To, Scale, Rotate, Change Color, Indicate |
 | Easing | Manim's own rate functions: smooth, linear, rush_into, rush_from, ease_in_out_sine, ease_out_back, there_and_back, double_smooth |
-| Timeline | One track per object, drag and resize clips, snapping to other clips and the playhead, zoom with Ctrl + scroll |
+| Timeline | One track per object, drag and resize clips, drag clips between rows, reorder rows to change layering, snapping to other clips and the playhead, zoom with Ctrl + scroll |
 | Audio | Any number of audio tracks with waveforms, start time and gain; mixed into the video by Manim |
 | Preview | Instant playback and scrubbing with audio, no rendering needed; play, frame-step, loop and zoom controls sit right above the timeline |
 | Render | Low (480p), Medium (720p), High (1080p) or 4K, with a live log and progress bar |

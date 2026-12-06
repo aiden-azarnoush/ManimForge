@@ -70,7 +70,7 @@ private:
         int row = -1;
         QString id;       // object / clip / audio id
     };
-    enum class DragMode { None, Scrub, MoveClip, ResizeStart, ResizeEnd, MoveAudio };
+    enum class DragMode { None, Scrub, MoveClip, ResizeStart, ResizeEnd, MoveAudio, ReorderRow };
 
     QVector<Row> buildRows() const;
     void updateScrollBars();
@@ -99,6 +99,8 @@ private:
     double m_dragOrigEnd = 0.0;
     bool m_dragChanged = false;
     double m_dropTime = -1.0;
+    int m_pressY = 0;
+    int objectRowAtY(int y) const;   // index into m_rows of the object row under y, or -1
 
     static constexpr int kHeaderWidth = 160;
     static constexpr int kRulerHeight = 26;
