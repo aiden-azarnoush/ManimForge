@@ -35,6 +35,8 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QToolBar>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <QUrl>
 #include <algorithm>
 
@@ -44,13 +46,13 @@ constexpr double kPreviewFps = 30.0;
 const char *kFileFilter = "ManimForge project (*.mforge)";
 
 // Simple, high-contrast transport icons that read well on the dark theme.
-QIcon transportIcon(const QString &kind) {
+QIcon transportIcon(const QString &kind, const QColor &color = QColor()) {
     QPixmap pm(40, 40);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
-    p.setBrush(QApplication::palette().color(QPalette::WindowText));
+    p.setBrush(color.isValid() ? color : QApplication::palette().color(QPalette::WindowText));
     if (kind == QLatin1String("play")) {
         p.drawPolygon(QPolygonF({QPointF(12, 8), QPointF(32, 20), QPointF(12, 32)}));
     } else if (kind == QLatin1String("pause")) {
@@ -59,6 +61,23 @@ QIcon transportIcon(const QString &kind) {
     } else if (kind == QLatin1String("start")) {
         p.drawRoundedRect(QRectF(9, 9, 4, 22), 1, 1);
         p.drawPolygon(QPolygonF({QPointF(31, 9), QPointF(14, 20), QPointF(31, 31)}));
+    } else if (kind == QLatin1String("end")) {
+        p.drawRoundedRect(QRectF(27, 9, 4, 22), 1, 1);
+        p.drawPolygon(QPolygonF({QPointF(9, 9), QPointF(26, 20), QPointF(9, 31)}));
+    } else if (kind == QLatin1String("prev")) {
+        p.drawRoundedRect(QRectF(11, 12, 3, 16), 1, 1);
+        p.drawPolygon(QPolygonF({QPointF(29, 12), QPointF(16, 20), QPointF(29, 28)}));
+    } else if (kind == QLatin1String("next")) {
+        p.drawRoundedRect(QRectF(26, 12, 3, 16), 1, 1);
+        p.drawPolygon(QPolygonF({QPointF(11, 12), QPointF(24, 20), QPointF(11, 28)}));
+    } else if (kind == QLatin1String("loop")) {
+        QPen pen(p.brush().color(), 3.2, Qt::SolidLine, Qt::RoundCap);
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(9, 10, 22, 20), 30 * 16, 300 * 16);
+        p.setPen(Qt::NoPen);
+        p.setBrush(pen.color());
+        p.drawPolygon(QPolygonF({QPointF(25, 6), QPointF(33, 13), QPointF(24, 16)}));
     } else if (kind == QLatin1String("audio")) {
         p.drawEllipse(QRectF(9, 24, 10, 8));
         p.drawRect(QRectF(16.5, 8, 2.5, 20));
@@ -174,7 +193,12 @@ void MainWindow::createDocks() {
     m_timeline = new TimelineWidget(&m_project, &m_audio, this);
     auto *timelineDock = new QDockWidget(tr("Timeline"), this);
     timelineDock->setObjectName(QStringLiteral("TimelineDock"));
-    timelineDock->setWidget(m_timeline);
+    auto *timelinePanel = new QWidget(this);
+    m_timelineLayout = new QVBoxLayout(timelinePanel);
+    m_timelineLayout->setContentsMargins(0, 0, 0, 0);
+    m_timelineLayout->setSpacing(0);
+    m_timelineLayout->addWidget(m_timeline, 1);
+    timelineDock->setWidget(timelinePanel);
     timelineDock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
     addDockWidget(Qt::BottomDockWidgetArea, timelineDock);
 
@@ -253,6 +277,8 @@ void MainWindow::createActions() {
     QMenu *edit = menuBar()->addMenu(tr("&Edit"));
     m_actUndo = edit->addAction(tr("&Undo"), QKeySequence::Undo, this, &MainWindow::undo);
     m_actRedo = edit->addAction(tr("&Redo"), QKeySequence::Redo, this, &MainWindow::redo);
+    m_actUndo->setToolTip(tr("Undo"));
+    m_actRedo->setToolTip(tr("Redo"));
     edit->addSeparator();
     QAction *del = edit->addAction(tr("&Delete"), this, &MainWindow::deleteSelection);
     del->setShortcuts({QKeySequence::Delete, QKeySequence(Qt::Key_Backspace)});
@@ -287,6 +313,10 @@ void MainWindow::createActions() {
                         stopPlayback();
                         setTime(0.0);
                     });
+    play->addAction(tr("Go to End"), QKeySequence(Qt::Key_End), this, [this]() {
+        stopPlayback();
+        setTime(m_project.effectiveLength());
+    });
     play->addAction(tr("Previous Frame"), QKeySequence(Qt::Key_Comma), this, [this]() { stepFrames(-1); });
     play->addAction(tr("Next Frame"), QKeySequence(Qt::Key_Period), this, [this]() { stepFrames(1); });
 
@@ -323,22 +353,8 @@ void MainWindow::createToolbar() {
         a->setToolTip(tr("Add a %1").arg(objTypeName(t)));
     }
 
-    QToolBar *transport = addToolBar(tr("Playback"));
-    transport->setObjectName(QStringLiteral("PlaybackToolbar"));
-    transport->setIconSize(QSize(22, 22));
-    transport->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    transport->addAction(transportIcon(QStringLiteral("start")), tr("Go to start"), this, [this]() {
-        stopPlayback();
-        setTime(0.0);
-    });
-    transport->addAction(m_actPlay);
-    m_timeLabel = new QLabel(this);
-    m_timeLabel->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    m_timeLabel->setContentsMargins(8, 0, 8, 0);
-    transport->addWidget(m_timeLabel);
-    transport->addSeparator();
-    transport->addAction(transportIcon(QStringLiteral("audio")), tr("Add audio"), this,
-                         &MainWindow::addAudioDialog);
+    // Playback controls live in a bar right above the timeline, like a video editor.
+    m_timelineLayout->insertWidget(0, createTransportBar());
 
     QToolBar *renderBar = addToolBar(tr("Render"));
     renderBar->setObjectName(QStringLiteral("RenderToolbar"));
@@ -356,6 +372,108 @@ void MainWindow::createToolbar() {
     m_actRender->setText(tr("Render"));
     renderBar->addAction(m_actRender);
     renderBar->addAction(tr("Export .py"), this, &MainWindow::exportScript);
+}
+
+QWidget *MainWindow::createTransportBar() {
+    const QColor accent("#F2B84B");
+    auto *bar = new QWidget(this);
+    bar->setObjectName(QStringLiteral("TransportBar"));
+    bar->setAttribute(Qt::WA_StyledBackground);
+    bar->setStyleSheet(QStringLiteral(
+        "#TransportBar { background: palette(window); border-bottom: 1px solid rgba(0,0,0,90); }"
+        "#TransportBar QToolButton { border: none; border-radius: 6px; padding: 4px; }"
+        "#TransportBar QToolButton:hover { background: rgba(255,255,255,22); }"
+        "#TransportBar QToolButton:checked { background: rgba(242,184,75,40); color: #F2B84B; }"
+        "#TransportBar QToolButton#PlayButton { background: #F2B84B; border-radius: 19px; padding: 0; }"
+        "#TransportBar QToolButton#PlayButton:hover { background: #F7C96E; }"
+        "#TimeLabel { color: #F2B84B; }"));
+
+    auto *row = new QHBoxLayout(bar);
+    row->setContentsMargins(10, 6, 10, 6);
+    row->setSpacing(4);
+
+    auto button = [this, bar](const QIcon &icon, const QString &tip, auto slot) {
+        auto *b = new QToolButton(bar);
+        b->setIcon(icon);
+        b->setIconSize(QSize(20, 20));
+        b->setToolTip(tip);
+        b->setAutoRaise(true);
+        connect(b, &QToolButton::clicked, this, slot);
+        return b;
+    };
+    auto textButton = [bar](QAction *action, const QString &text) {
+        auto *b = new QToolButton(bar);
+        b->setDefaultAction(action);
+        b->setText(text);
+        b->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        b->setAutoRaise(true);
+        return b;
+    };
+
+    row->addWidget(button(transportIcon(QStringLiteral("start")), tr("Go to start (Home)"), [this]() {
+        stopPlayback();
+        setTime(0.0);
+    }));
+    row->addWidget(button(transportIcon(QStringLiteral("prev")), tr("Previous frame (,)"), [this]() { stepFrames(-1); }));
+
+    m_playButton = new QToolButton(bar);
+    m_playButton->setObjectName(QStringLiteral("PlayButton"));
+    m_playButton->setIcon(transportIcon(QStringLiteral("play"), QColor("#1C1E23")));
+    m_playButton->setIconSize(QSize(20, 20));
+    m_playButton->setFixedSize(38, 38);
+    m_playButton->setToolTip(tr("Play / pause (Space)"));
+    connect(m_playButton, &QToolButton::clicked, this, &MainWindow::togglePlay);
+    row->addWidget(m_playButton);
+
+    row->addWidget(button(transportIcon(QStringLiteral("next")), tr("Next frame (.)"), [this]() { stepFrames(1); }));
+    row->addWidget(button(transportIcon(QStringLiteral("end")), tr("Go to end (End)"), [this]() {
+        stopPlayback();
+        setTime(m_project.effectiveLength());
+    }));
+    row->addSpacing(10);
+
+    m_timeLabel = new QLabel(bar);
+    m_timeLabel->setObjectName(QStringLiteral("TimeLabel"));
+    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    mono.setPointSizeF(mono.pointSizeF() * 1.15);
+    m_timeLabel->setFont(mono);
+    row->addWidget(m_timeLabel);
+    row->addStretch(1);
+
+    row->addWidget(button(transportIcon(QStringLiteral("audio")), tr("Add audio"), [this]() { addAudioDialog(); }));
+
+    m_loopButton = new QToolButton(bar);
+    m_loopButton->setIcon(transportIcon(QStringLiteral("loop")));
+    m_loopButton->setIconSize(QSize(20, 20));
+    m_loopButton->setText(tr("Loop"));
+    m_loopButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_loopButton->setCheckable(true);
+    m_loopButton->setAutoRaise(true);
+    m_loopButton->setToolTip(tr("Play the video over and over"));
+    row->addWidget(m_loopButton);
+    row->addSpacing(8);
+
+    row->addWidget(textButton(m_actUndo, QStringLiteral("↶")));
+    row->addWidget(textButton(m_actRedo, QStringLiteral("↷")));
+    row->addSpacing(8);
+
+    auto *zoomOut = new QToolButton(bar);
+    zoomOut->setText(QStringLiteral("−"));
+    zoomOut->setToolTip(tr("Zoom timeline out (Ctrl -)"));
+    connect(zoomOut, &QToolButton::clicked, this, [this]() { m_timeline->zoomBy(0.8); });
+    auto *fit = new QToolButton(bar);
+    fit->setText(tr("Fit"));
+    fit->setToolTip(tr("Show the whole video"));
+    connect(fit, &QToolButton::clicked, m_timeline, &TimelineWidget::zoomToFit);
+    auto *zoomIn = new QToolButton(bar);
+    zoomIn->setText(QStringLiteral("+"));
+    zoomIn->setToolTip(tr("Zoom timeline in (Ctrl +)"));
+    connect(zoomIn, &QToolButton::clicked, this, [this]() { m_timeline->zoomBy(1.25); });
+    for (QToolButton *b : {zoomOut, fit, zoomIn}) {
+        b->setAutoRaise(true);
+        row->addWidget(b);
+    }
+    return bar;
 }
 
 // ---------------------------------------------------------------------------
@@ -676,6 +794,7 @@ void MainWindow::togglePlay() {
     m_audio.play(m_time);
     m_playTimer.start();
     m_actPlay->setIcon(transportIcon(QStringLiteral("pause")));
+    m_playButton->setIcon(transportIcon(QStringLiteral("pause"), QColor("#1C1E23")));
 }
 
 void MainWindow::stopPlayback() {
@@ -684,12 +803,20 @@ void MainWindow::stopPlayback() {
     m_playTimer.stop();
     m_audio.stop();
     m_actPlay->setIcon(transportIcon(QStringLiteral("play")));
+    m_playButton->setIcon(transportIcon(QStringLiteral("play"), QColor("#1C1E23")));
 }
 
 void MainWindow::onPlayTick() {
     const double t = m_playStartTime + m_playClock.elapsed() / 1000.0;
     const double end = m_project.effectiveLength();
     if (t >= end) {
+        if (m_loopButton->isChecked()) {
+            m_playStartTime = 0.0;
+            m_playClock.restart();
+            setTime(0.0);
+            m_audio.play(0.0);
+            return;
+        }
         setTime(end);
         stopPlayback();
         return;

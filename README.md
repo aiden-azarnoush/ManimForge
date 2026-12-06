@@ -41,7 +41,7 @@ A visual editor for [Manim](https://www.manim.community) animations. Place objec
 | Easing | Manim's own rate functions: smooth, linear, rush_into, rush_from, ease_in_out_sine, ease_out_back, there_and_back, double_smooth |
 | Timeline | One track per object, drag and resize clips, snapping to other clips and the playhead, zoom with Ctrl + scroll |
 | Audio | Any number of audio tracks with waveforms, start time and gain; mixed into the video by Manim |
-| Preview | Instant playback and scrubbing with audio, no rendering needed |
+| Preview | Instant playback and scrubbing with audio, no rendering needed; play, frame-step, loop and zoom controls sit right above the timeline |
 | Render | Low (480p), Medium (720p), High (1080p) or 4K, with a live log and progress bar |
 | Projects | Saved as readable JSON (`.mforge`), full undo and redo |
 | Export | **File → Export Manim Script** writes a standalone `.py` you can render with `manim -pqm file.py ForgeScene` |
@@ -51,7 +51,7 @@ A visual editor for [Manim](https://www.manim.community) animations. Place objec
 | Key | Action |
 |---|---|
 | Space | Play or pause |
-| Home | Go to start |
+| Home, End | Go to start, go to end |
 | , and . | Previous or next frame |
 | Arrow keys | Nudge the selected object (Shift for bigger steps) |
 | Delete or Backspace | Delete the selection |

@@ -20,6 +20,7 @@ public:
     void setTime(double t);
     void setSelection(const QString &objectId, const QString &clipId, const QString &audioId);
     void zoomBy(double factor);
+    void zoomToFit();   // show the whole video
     void refresh();   // call after the project changed
 
     static bool isAudioFile(const QString &path);

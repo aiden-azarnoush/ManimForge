@@ -23,6 +23,8 @@ class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
 class QDockWidget;
+class QToolButton;
+class QVBoxLayout;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -43,6 +45,7 @@ private:
     // Setup
     void createActions();
     void createToolbar();
+    QWidget *createTransportBar();
     void createDocks();
     QIcon objectIcon(ObjType type) const;
 
@@ -122,6 +125,9 @@ private:
     QPlainTextEdit *m_log = nullptr;
     QDockWidget *m_logDock = nullptr;
     QLabel *m_timeLabel = nullptr;
+    QVBoxLayout *m_timelineLayout = nullptr;
+    QToolButton *m_playButton = nullptr;
+    QToolButton *m_loopButton = nullptr;
     QComboBox *m_quality = nullptr;
     QProgressBar *m_progress = nullptr;
     QPushButton *m_cancelRender = nullptr;

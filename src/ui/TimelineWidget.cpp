@@ -95,6 +95,14 @@ void TimelineWidget::zoomBy(double factor) {
     viewport()->update();
 }
 
+void TimelineWidget::zoomToFit() {
+    const double usable = std::max(100, viewport()->width() - kHeaderWidth - kLeftPad - 30);
+    m_pps = std::clamp(usable / m_project->effectiveLength(), 15.0, 600.0);
+    updateScrollBars();
+    horizontalScrollBar()->setValue(0);
+    viewport()->update();
+}
+
 double TimelineWidget::contentSeconds() const { return std::max(m_project->effectiveLength(), m_time) + 3.0; }
 
 QVector<TimelineWidget::Row> TimelineWidget::buildRows() const {
